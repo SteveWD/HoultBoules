@@ -1,4 +1,4 @@
-import { BOULES_PER_SIDE, CIRCLE, JACK_MAX, JACK_MIN, JACK_SIDE_MARGIN, PITCH_W, WIN_SCORE } from './constants';
+import { BOULES_PER_SIDE, CIRCLE, JACK_MAX, JACK_MIN, JACK_SIDE_MARGIN, PITCH_W, TOTAL_ENDS } from './constants';
 import { Body, PhysicsEvents, Side, World } from './physics';
 import { Difficulty, chooseCpuShot } from './ai';
 import { Sfx, haptic } from './audio';
@@ -26,6 +26,7 @@ export class Game {
   scoringIds = new Set<number>();
   private settleTime = 0;
   private token = 0;
+  private endNo = 0;
 
   private events: PhysicsEvents = {
     collide: (a, b, imp) => {
@@ -60,16 +61,20 @@ export class Game {
     this.difficulty = d;
     this.scores = { player: 0, cpu: 0 };
     this.jackThrower = 'player';
+    this.endNo = 0;
     this.startEnd();
   }
 
-  private startEnd(): void {
+  /** Start the next end, or replay the current one after a void end. */
+  private startEnd(replay = false): void {
+    if (!replay) this.endNo++;
     this.world = new World();
     this.remaining = { player: BOULES_PER_SIDE, cpu: BOULES_PER_SIDE };
     this.throwingJack = true;
     this.showMeasure = false;
     this.scoringIds.clear();
     this.current = this.jackThrower;
+    this.ui.setEnd(this.endNo, TOTAL_ENDS);
     this.beginTurn();
   }
 
@@ -177,9 +182,9 @@ export class Game {
 
     if (!jack) {
       this.phase = 'result';
-      this.ui.toast('Jack is out – end void', 1800);
+      this.ui.toast('Jack is out – end void, replaying', 1800);
       const tok = ++this.token;
-      window.setTimeout(() => { if (tok === this.token) this.startEnd(); }, 1900);
+      window.setTimeout(() => { if (tok === this.token) this.startEnd(true); }, 1900);
       return;
     }
 
@@ -219,7 +224,7 @@ export class Game {
       this.jackThrower = winner;
     }
     this.hud();
-    const done = this.scores.player >= WIN_SCORE || this.scores.cpu >= WIN_SCORE;
+    const done = this.endNo >= TOTAL_ENDS;
     if (winner) {
       this.sfx.chime(winner === 'player');
       haptic(winner === 'player' ? [30, 60, 30] : 40);
@@ -229,11 +234,13 @@ export class Game {
       if (tok !== this.token) return;
       const line = `You ${this.scores.player} – ${this.scores.cpu} CPU`;
       if (done) {
-        const won = this.scores.player >= WIN_SCORE;
-        this.ui.showResult(won ? 'You win! 🎅' : 'CPU wins ☃️', won ? 'win' : 'lose', line, 'Play again', () => this.menu());
+        const won = this.scores.player > this.scores.cpu;
+        const draw = this.scores.player === this.scores.cpu;
+        const title = draw ? 'It\'s a draw! 🎁' : won ? 'You win! 🎅' : 'CPU wins ☃️';
+        this.ui.showResult(title, won || draw ? 'win' : 'lose', `Final score: ${line}`, 'Play again', () => this.menu());
       } else {
         const title = !winner ? 'No score' : winner === 'player' ? `You score ${points}` : `CPU scores ${points}`;
-        this.ui.showResult(title, winner === 'player' ? 'win' : 'lose', line, 'Next end', () => this.startEnd());
+        this.ui.showResult(title, winner === 'player' ? 'win' : 'lose', `End ${this.endNo} of ${TOTAL_ENDS} · ${line}`, 'Next end', () => this.startEnd());
       }
     }, 1600);
   }

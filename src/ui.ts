@@ -1,5 +1,6 @@
 import type { Difficulty } from './ai';
 import type { Side } from './physics';
+import { enterFullscreen } from './fullscreen';
 
 const CSS = `
 :root{--glass:rgba(16,26,20,.55);--border:rgba(255,255,255,.14)}
@@ -20,7 +21,8 @@ canvas{position:fixed;inset:0;touch-action:none;display:block}
 .dot.p{background:radial-gradient(circle at 35% 30%,#d6e8ff,#3a7bea 60%,#0f2a6b)}
 .dot.c{background:radial-gradient(circle at 35% 30%,#ffd6d6,#e23b3b 60%,#6b0f0f)}
 .dot.used{opacity:.18}
-.vs{font-size:12px;opacity:.45;font-weight:600}
+.vs{font-size:12px;opacity:.6;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:2px}
+.vs .end{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#ffe27a;opacity:.9;white-space:nowrap}
 .toast{position:fixed;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 74px);transform:translate(-50%,-10px);padding:10px 18px;border-radius:14px;
   background:var(--glass);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--border);font-weight:600;font-size:15px;
   opacity:0;transition:opacity .35s,transform .35s cubic-bezier(.2,.9,.3,1.3);pointer-events:none;white-space:nowrap}
@@ -33,7 +35,7 @@ canvas{position:fixed;inset:0;touch-action:none;display:block}
   box-shadow:0 24px 60px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.08);text-align:center;
   transform:translateY(24px) scale(.96);transition:transform .45s cubic-bezier(.2,.9,.3,1.2)}
 .overlay.show .panel{transform:none}
-.title{margin:0;font-size:56px;font-weight:800;letter-spacing:-.02em;line-height:1;
+.title{margin:0;font-size:52px;font-weight:800;letter-spacing:-.02em;line-height:1;
   background:linear-gradient(180deg,#fff,#ffe9a8 55%,#ffcf3f);-webkit-background-clip:text;background-clip:text;color:transparent;
   filter:drop-shadow(0 2px 8px rgba(255,210,80,.35))}
 .kicker{font-size:13px;letter-spacing:.3em;text-transform:uppercase;color:#ff8f8f;font-weight:700;margin-bottom:4px}
@@ -70,6 +72,7 @@ export class UI {
   private toastEl: HTMLDivElement;
   private overlay: HTMLDivElement;
   private toastTimer = 0;
+  private endEl: HTMLDivElement;
   onTap: () => void = () => {};
 
   constructor() {
@@ -90,7 +93,10 @@ export class UI {
       return { root, score, dots };
     };
     this.sides = { player: mk('You'), cpu: mk('CPU') };
-    this.hud.append(this.sides.player.root, el('div', 'vs', 'vs'), this.sides.cpu.root);
+    this.endEl = el('div', 'end', '');
+    const vs = el('div', 'vs');
+    vs.append(this.endEl, el('div', '', 'vs'));
+    this.hud.append(this.sides.player.root, vs, this.sides.cpu.root);
 
     this.toastEl = el('div', 'toast');
     this.overlay = el('div', 'overlay');
@@ -111,6 +117,10 @@ export class UI {
   }
 
   hideHud(): void { this.hud.classList.add('hidden'); }
+
+  setEnd(n: number, total: number): void {
+    this.endEl.textContent = `End ${n}/${total}`;
+  }
 
   toast(msg: string, ms = 1700): void {
     this.toastEl.textContent = msg;
@@ -142,11 +152,11 @@ export class UI {
     seg.append(...btns);
     const play = el('button', 'btn', 'Play');
     play.id = 'play-button';
-    play.onclick = () => { this.onTap(); this.hidePanel(); onStart(diff); };
+    play.onclick = () => { enterFullscreen(); this.onTap(); this.hidePanel(); onStart(diff); };
     const help = el('div', 'help');
-    help.innerHTML = 'Swipe up to throw. <b>Flick faster</b> to throw further.<br>Curve your swipe to add <b>spin</b>.<br>Closest to the golden bauble scores. First to 13 wins.';
+    help.innerHTML = 'Swipe up to throw. <b>Flick faster</b> to throw further.<br>Curve your swipe to add <b>spin</b>.<br>Closest to the golden bauble scores.<br>Highest total after 3 ends wins.';
     const h1 = el('h1', 'title', 'Boules');
-    p.append(hero, el('div', 'kicker', '🎄 Christmas 🎄'), h1, el('p', 'tag', 'Flick. Roll. Ho ho ho!'), seg, play, help);
+    p.append(hero, el('div', 'kicker', '🎄 Holt Boxing Day 🎄'), h1, el('p', 'tag', 'Flick. Roll. Ho ho ho!'), seg, play, help);
     this.show(p);
   }
 
@@ -154,7 +164,7 @@ export class UI {
     const p = el('div', 'panel');
     const b = el('button', 'btn', button);
     b.id = 'continue-button';
-    b.onclick = () => { this.onTap(); this.hidePanel(); onClick(); };
+    b.onclick = () => { enterFullscreen(); this.onTap(); this.hidePanel(); onClick(); };
     p.append(el('div', `big ${cls}`, title), el('div', 'sub', sub), b);
     this.show(p);
   }

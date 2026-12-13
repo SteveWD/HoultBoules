@@ -24,7 +24,7 @@ export const MAX_DIST = 12;
 export const MIN_DIST = 0.6;
 
 export const BOULES_PER_SIDE = 4;
-export const WIN_SCORE = 13;
+export const TOTAL_ENDS = 3;
 
 /** Valid jack distance from the circle. */
 export const JACK_MIN = 4.5;
