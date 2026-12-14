@@ -236,8 +236,8 @@ export class Game {
       if (done) {
         const won = this.scores.player > this.scores.cpu;
         const draw = this.scores.player === this.scores.cpu;
-        const title = draw ? 'It\'s a draw! 🎁' : won ? 'You win! 🎅' : 'CPU wins ☃️';
-        this.ui.showResult(title, won || draw ? 'win' : 'lose', `Final score: ${line}`, 'Play again', () => this.menu());
+        const title = draw ? 'It\'s a draw! 🎁' : won ? 'You win!' : 'CPU wins ☃️';
+        this.ui.showResult(title, won || draw ? 'win' : 'lose', `Final score: ${line}`, 'Play again', () => this.menu(), won);
       } else {
         const title = !winner ? 'No score' : winner === 'player' ? `You score ${points}` : `CPU scores ${points}`;
         this.ui.showResult(title, winner === 'player' ? 'win' : 'lose', `End ${this.endNo} of ${TOTAL_ENDS} · ${line}`, 'Next end', () => this.startEnd());

@@ -1,13 +1,14 @@
 import type { Difficulty } from './ai';
 import type { Side } from './physics';
-import { enterFullscreen } from './fullscreen';
+import { drawSnowman } from './render';
 
 const CSS = `
 :root{--glass:rgba(16,26,20,.55);--border:rgba(255,255,255,.14)}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;overflow:hidden;background:#050a18;font-family:'Outfit',system-ui,sans-serif;color:#fff;
+html,body{margin:0;width:100%;height:100%;height:100dvh;overflow:hidden;background:#050a18;font-family:'Outfit',system-ui,sans-serif;color:#fff;
   -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
-canvas{position:fixed;inset:0;touch-action:none;display:block}
+body{padding-bottom:env(safe-area-inset-bottom,0px)}
+#pitch{position:fixed;top:0;left:0;touch-action:none;display:block}
 .hud{position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:14px;
   padding:8px 18px;border-radius:999px;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
   border:1px solid var(--border);box-shadow:0 8px 30px rgba(0,0,0,.35);transition:opacity .3s,transform .3s;pointer-events:none}
@@ -16,13 +17,13 @@ canvas{position:fixed;inset:0;touch-action:none;display:block}
 .side.active{opacity:1;transform:scale(1.06)}
 .side .label{font-size:10px;letter-spacing:.16em;text-transform:uppercase;opacity:.8}
 .side .score{font-size:26px;font-weight:800;line-height:1}
-.dots{display:flex;gap:4px}
+.dots{display:flex;gap:4px;min-height:8px}
 .dot{width:8px;height:8px;border-radius:50%;transition:opacity .3s}
 .dot.p{background:radial-gradient(circle at 35% 30%,#d6e8ff,#3a7bea 60%,#0f2a6b)}
 .dot.c{background:radial-gradient(circle at 35% 30%,#ffd6d6,#e23b3b 60%,#6b0f0f)}
 .dot.used{opacity:.18}
 .vs{font-size:12px;opacity:.6;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:2px}
-.vs .end{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#ffe27a;opacity:.9;white-space:nowrap}
+.vs .end{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#ffe27a;opacity:.9;white-space:nowrap;min-height:12px}
 .toast{position:fixed;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 74px);transform:translate(-50%,-10px);padding:10px 18px;border-radius:14px;
   background:var(--glass);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--border);font-weight:600;font-size:15px;
   opacity:0;transition:opacity .35s,transform .35s cubic-bezier(.2,.9,.3,1.3);pointer-events:none;white-space:nowrap}
@@ -55,6 +56,7 @@ canvas{position:fixed;inset:0;touch-action:none;display:block}
 .btn:active{transform:scale(.97)}
 .help{font-size:13px;opacity:.65;margin-top:16px;line-height:1.55}
 .big{font-size:42px;font-weight:800;margin:6px 0 4px;line-height:1.1}
+.snowman-icon{display:inline-block;vertical-align:-0.14em;margin-left:4px}
 .sub{opacity:.75;margin-bottom:22px;font-size:16px}
 .win{color:#ffe27a}.lose{color:#c9d3df}
 `;
@@ -152,7 +154,7 @@ export class UI {
     seg.append(...btns);
     const play = el('button', 'btn', 'Play');
     play.id = 'play-button';
-    play.onclick = () => { enterFullscreen(); this.onTap(); this.hidePanel(); onStart(diff); };
+    play.onclick = () => { this.onTap(); this.hidePanel(); onStart(diff); };
     const help = el('div', 'help');
     help.innerHTML = 'Swipe up to throw. <b>Flick faster</b> to throw further.<br>Curve your swipe to add <b>spin</b>.<br>Closest to the golden bauble scores.<br>Highest total after 3 ends wins.';
     const h1 = el('h1', 'title', 'Boules');
@@ -160,12 +162,33 @@ export class UI {
     this.show(p);
   }
 
-  showResult(title: string, cls: string, sub: string, button: string, onClick: () => void): void {
+  private snowmanIcon(height: number): HTMLCanvasElement {
+    const r = height / 2.45;
+    const width = Math.ceil(r * 2.0);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    const c = el('canvas', 'snowman-icon');
+    c.width = Math.round(width * dpr);
+    c.height = Math.round(height * dpr);
+    c.style.width = `${width}px`;
+    c.style.height = `${height}px`;
+    c.setAttribute('role', 'img');
+    c.setAttribute('aria-label', 'Snowman wearing a red beret');
+    const ctx = c.getContext('2d');
+    if (ctx) {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawSnowman(ctx, r * 0.8, r * 1.36, r);
+    }
+    return c;
+  }
+
+  showResult(title: string, cls: string, sub: string, button: string, onClick: () => void, snowman = false): void {
     const p = el('div', 'panel');
+    const heading = el('div', `big ${cls}`, title);
+    if (snowman) heading.append(this.snowmanIcon(48));
     const b = el('button', 'btn', button);
     b.id = 'continue-button';
-    b.onclick = () => { enterFullscreen(); this.onTap(); this.hidePanel(); onClick(); };
-    p.append(el('div', `big ${cls}`, title), el('div', 'sub', sub), b);
+    b.onclick = () => { this.onTap(); this.hidePanel(); onClick(); };
+    p.append(heading, el('div', 'sub', sub), b);
     this.show(p);
   }
 }
