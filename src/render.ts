@@ -61,6 +61,13 @@ export class Renderer {
     this.ctx = canvas.getContext('2d')!;
     this.resize();
     window.addEventListener('resize', () => this.resize());
+    // Safe-area insets and the HUD position can settle a frame or two after
+    // entering/leaving fullscreen, so re-measure once things have updated.
+    const settle = () => { this.resize(); requestAnimationFrame(() => this.resize()); setTimeout(() => this.resize(), 300); };
+    document.addEventListener('fullscreenchange', settle);
+    document.addEventListener('webkitfullscreenchange', settle);
+    window.addEventListener('orientationchange', settle);
+    document.fonts?.ready.then(() => this.resize());
     for (let i = 0; i < 90; i++) {
       this.flakes.push({
         x: Math.random(), y: Math.random(), r: 0.8 + Math.random() * 2.2,
@@ -77,7 +84,11 @@ export class Renderer {
     this.canvas.height = Math.round(this.h * this.dpr);
     this.canvas.style.width = `${this.w}px`;
     this.canvas.style.height = `${this.h}px`;
-    const top = 84, bottom = 24, side = 18;
+    // Keep the pitch clear of the score HUD. Use offsetTop/offsetHeight
+    // (layout values) so the HUD's hide/show transform doesn't affect this.
+    const hud = document.querySelector<HTMLElement>('.hud');
+    const hudBottom = hud && hud.offsetHeight ? hud.offsetTop + hud.offsetHeight : 74;
+    const top = hudBottom + 10, bottom = 24, side = 18;
     this.scale = Math.min((this.w - 2 * side) / PITCH_W, (this.h - top - bottom) / PITCH_L);
     this.ox = (this.w - PITCH_W * this.scale) / 2;
     const used = PITCH_L * this.scale;
@@ -200,6 +211,8 @@ export class Renderer {
     c.lineWidth = 2;
     c.strokeRect(this.ox, top, pw, ph);
     this.drawLights(this.ox - pad, top - pad, pw + pad * 2, ph + pad * 2, time);
+    const smR = Math.max(16, Math.min(28, pw * 0.08));
+    this.drawSnowman(this.ox - pad + 8, top + ph + pad - 8 - smR * 0.6, smR);
 
     if (g.throwingJack && g.phase !== 'result') this.drawJackZone();
     this.drawCircle();
@@ -225,6 +238,49 @@ export class Renderer {
 
     if (g.showMeasure) this.drawMeasure(g);
     this.drawSnow(time);
+  }
+
+  /** A little snowman on the corner of the boards wearing a jaunty red beret. */
+  private drawSnowman(x: number, y: number, r: number): void {
+    const c = this.ctx;
+    c.save();
+    c.translate(x, y);
+    // Shadow
+    c.fillStyle = 'rgba(0,0,0,0.3)';
+    c.beginPath(); c.ellipse(r * 0.2, r * 0.75, r * 0.9, r * 0.25, 0, 0, Math.PI * 2); c.fill();
+    // Body and head
+    const snow = (cx: number, cy: number, rr: number) => {
+      const g = c.createRadialGradient(cx - rr * 0.3, cy - rr * 0.3, rr * 0.1, cx, cy, rr);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(1, '#b9cbe0');
+      c.fillStyle = g;
+      c.beginPath(); c.arc(cx, cy, rr, 0, Math.PI * 2); c.fill();
+    };
+    snow(0, r * 0.25, r * 0.65);
+    snow(0, -r * 0.6, r * 0.42);
+    // Eyes
+    c.fillStyle = '#1a1a1a';
+    for (const ex of [-0.14, 0.14]) {
+      c.beginPath(); c.arc(ex * r, -r * 0.66, Math.max(1, r * 0.05), 0, Math.PI * 2); c.fill();
+    }
+    // Carrot nose
+    c.fillStyle = '#ff8a1f';
+    c.beginPath(); c.moveTo(0, -r * 0.58); c.lineTo(r * 0.3, -r * 0.54); c.lineTo(0, -r * 0.5); c.fill();
+    // Red beret, tilted
+    c.save();
+    c.translate(-r * 0.05, -r * 0.95);
+    c.rotate(-0.3);
+    c.fillStyle = '#d0141c';
+    c.beginPath();
+    c.ellipse(0, 0, r * 0.52, r * 0.2, 0, Math.PI, 0);
+    c.ellipse(0, 0, r * 0.52, r * 0.08, 0, 0, Math.PI);
+    c.fill();
+    c.strokeStyle = '#8e0b12';
+    c.lineCap = 'round';
+    c.lineWidth = Math.max(1.2, r * 0.07);
+    c.beginPath(); c.moveTo(0, -r * 0.18); c.lineTo(r * 0.04, -r * 0.3); c.stroke();
+    c.restore();
+    c.restore();
   }
 
   private drawLights(x: number, y: number, w: number, h: number, time: number): void {
