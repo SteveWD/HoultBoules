@@ -10,10 +10,10 @@ const gauss = (): number => {
   return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * Math.random());
 };
 
-const PROFILE: Record<Difficulty, { n: number; a: number; s: number; shoot: boolean }> = {
-  easy: { n: 10, a: 0.045, s: 0.07, shoot: false },
-  medium: { n: 28, a: 0.022, s: 0.04, shoot: true },
-  hard: { n: 60, a: 0.009, s: 0.018, shoot: true },
+const PROFILE: Record<Difficulty, { n: number; a: number; s: number; shoot: number }> = {
+  easy: { n: 5, a: 0.08, s: 0.115, shoot: 0 },
+  medium: { n: 12, a: 0.052, s: 0.078, shoot: 0.25 },
+  hard: { n: 24, a: 0.032, s: 0.052, shoot: 0.5 },
 };
 
 /** Lower is better for the CPU. */
@@ -54,10 +54,10 @@ export function chooseCpuShot(world: World, jackThrow: boolean, diff: Difficulty
       spin: 0,
     });
   }
-  if (prof.shoot) {
+  if (prof.shoot > 0 && Math.random() < prof.shoot) {
     for (const b of world.bodies) {
       if (!b.alive || b.owner !== 'player') continue;
-      if (Math.hypot(b.x - jack.x, b.y - jack.y) > 1.2) continue;
+      if (Math.hypot(b.x - jack.x, b.y - jack.y) > 0.9) continue;
       const a = Math.atan2(b.x - CIRCLE.x, b.y - CIRCLE.y);
       for (const k of [0.85, 0.93, 1]) cands.push({ angle: a + gauss() * 0.005, speed: MAX_SPEED * k, spin: 0 });
     }

@@ -394,7 +394,7 @@ export class Renderer {
     const len = (1.2 + power * 3) * this.scale;
     const dx = Math.sin(angle), dy = -Math.cos(angle);
     const px = -dy, py = dx; // screen-right perpendicular
-    const bend = spin * len * 0.25;
+    const bend = spin * len * 0.22;
     const ex = x0 + dx * len + px * bend, ey = y0 + dy * len + py * bend;
     const grad = c.createLinearGradient(x0, y0, ex, ey);
     grad.addColorStop(0, 'rgba(255,214,150,0.9)');
@@ -405,7 +405,7 @@ export class Renderer {
     c.setLineDash([2, 10]);
     c.beginPath();
     c.moveTo(x0, y0);
-    c.quadraticCurveTo(x0 + dx * len * 0.5, y0 + dy * len * 0.5, ex, ey);
+    c.quadraticCurveTo(x0 + dx * len * 0.65, y0 + dy * len * 0.65, ex, ey);
     c.stroke();
     c.setLineDash([]);
     // Power ring

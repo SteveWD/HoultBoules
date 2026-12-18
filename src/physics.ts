@@ -81,8 +81,9 @@ export class World {
       let sp = Math.hypot(b.vx, b.vy);
       if (sp === 0) continue;
       if (b.spin !== 0 && sp > 0.05) {
-        // Accelerate toward the right-hand perpendicular for positive spin.
-        const a = b.spin * SPIN_ACCEL * dt;
+        // Accelerate toward the right-hand perpendicular for positive spin,
+        // tapering at low speed so the boule doesn't curl backwards as it stops.
+        const a = b.spin * SPIN_ACCEL * Math.min(1, sp / 1.2) * dt;
         const ax = (b.vy / sp) * a;
         const ay = (-b.vx / sp) * a;
         b.vx += ax;

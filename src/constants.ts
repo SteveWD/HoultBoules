@@ -15,7 +15,7 @@ export const AIR_K = 0.06;
 /** Fraction of speed kept on landing. */
 export const LAND_KEEP = 0.8;
 /** Lateral acceleration from full spin (units/s²). */
-export const SPIN_ACCEL = 0.16;
+export const SPIN_ACCEL = 0.7;
 export const RESTITUTION = 0.82;
 
 /** Flick: target distance per unit of finger speed (world units/s). */
