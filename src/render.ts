@@ -280,7 +280,7 @@ export class Renderer {
     drawSnowman(c, this.ox - pad + 8, top + ph + pad - 8 - smR * 0.6, smR);
 
     if (g.throwingJack && g.phase !== 'result') this.drawJackZone();
-    this.drawCircle();
+    this.drawCircle(g);
     if (g.aim) this.drawAim(g.aim.angle, g.aim.power, g.aim.spin);
 
     const bodies = g.world.bodies.filter((b) => b.alive);
@@ -376,9 +376,11 @@ export class Renderer {
     c.fillText('JACK ZONE', this.sx(PITCH_W / 2), (y1 + y2) / 2 + 4);
   }
 
-  private drawCircle(): void {
+  private drawCircle(g: Game): void {
     const c = this.ctx;
-    c.strokeStyle = 'rgba(255,255,255,0.85)';
+    c.strokeStyle = g.mode === '2p' && g.phase === 'aim'
+      ? (g.current === 'player' ? 'rgba(156,194,255,0.95)' : 'rgba(255,143,143,0.95)')
+      : 'rgba(255,255,255,0.85)';
     c.lineWidth = 2.5;
     c.shadowColor = 'rgba(0,0,0,0.25)';
     c.shadowBlur = 3;

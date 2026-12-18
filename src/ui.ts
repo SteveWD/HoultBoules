@@ -1,4 +1,5 @@
 import type { Difficulty } from './ai';
+import type { Mode } from './game';
 import type { Side } from './physics';
 import { drawSnowman } from './render';
 
@@ -15,7 +16,7 @@ body{padding-bottom:env(safe-area-inset-bottom,0px)}
 .hud.hidden{opacity:0;transform:translate(-50%,-20px)}
 .side{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:62px;opacity:.55;transition:opacity .3s,transform .3s}
 .side.active{opacity:1;transform:scale(1.06)}
-.side .label{font-size:10px;letter-spacing:.16em;text-transform:uppercase;opacity:.8}
+.side .label{font-size:10px;letter-spacing:.16em;text-transform:uppercase;opacity:.8;white-space:nowrap}
 .side .score{font-size:26px;font-weight:800;line-height:1}
 .dots{display:flex;gap:4px;min-height:8px}
 .dot{width:8px;height:8px;border-radius:50%;transition:opacity .3s}
@@ -47,7 +48,9 @@ body{padding-bottom:env(safe-area-inset-bottom,0px)}
 .ball.b{background:radial-gradient(circle at 32% 28%,#fff 0 6%,#ff9a9a 18%,#d82f2f 55%,#4f0909);animation-delay:.35s}
 .ball.j{width:22px;height:22px;background:radial-gradient(circle at 32% 28%,#fffbe6 0 8%,#ffe27a 25%,#d4a017 65%,#5c4005);animation-delay:.7s}
 @keyframes bob{50%{transform:translateY(-8px)}}
-.seg{display:flex;padding:4px;border-radius:14px;background:rgba(0,0,0,.32);margin:18px 0}
+.seg{display:flex;padding:4px;border-radius:14px;background:rgba(0,0,0,.32);margin:14px 0}
+.seg+.seg{margin-top:-4px}
+.seg.hidden{display:none}
 .seg button{flex:1;padding:10px 0;border:0;border-radius:10px;background:transparent;color:#fff;opacity:.55;font:600 14px 'Outfit',sans-serif;transition:all .2s;cursor:pointer}
 .seg button.on{background:rgba(255,255,255,.15);opacity:1;box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
 .btn{width:100%;padding:16px;border:0;border-radius:16px;font:700 18px 'Outfit',sans-serif;color:#fff;cursor:pointer;
@@ -70,7 +73,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''):
 
 export class UI {
   private hud: HTMLDivElement;
-  private sides: Record<Side, { root: HTMLDivElement; score: HTMLDivElement; dots: HTMLDivElement }>;
+  private sides: Record<Side, { root: HTMLDivElement; label: HTMLDivElement; score: HTMLDivElement; dots: HTMLDivElement }>;
   private toastEl: HTMLDivElement;
   private overlay: HTMLDivElement;
   private toastTimer = 0;
@@ -87,12 +90,13 @@ export class UI {
     document.head.appendChild(style);
 
     this.hud = el('div', 'hud hidden');
-    const mk = (label: string) => {
+    const mk = (text: string) => {
       const root = el('div', 'side');
+      const label = el('div', 'label', text);
       const score = el('div', 'score', '0');
       const dots = el('div', 'dots');
-      root.append(el('div', 'label', label), score, dots);
-      return { root, score, dots };
+      root.append(label, score, dots);
+      return { root, label, score, dots };
     };
     this.sides = { player: mk('You'), cpu: mk('CPU') };
     this.endEl = el('div', 'end', '');
@@ -120,6 +124,11 @@ export class UI {
 
   hideHud(): void { this.hud.classList.add('hidden'); }
 
+  setLabels(labels: Record<Side, string>): void {
+    this.sides.player.label.textContent = labels.player;
+    this.sides.cpu.label.textContent = labels.cpu;
+  }
+
   setEnd(n: number, total: number): void {
     this.endEl.textContent = `End ${n}/${total}`;
   }
@@ -138,27 +147,45 @@ export class UI {
 
   hidePanel(): void { this.overlay.classList.remove('show'); }
 
-  showMenu(initial: Difficulty, onStart: (d: Difficulty) => void): void {
+  showMenu(initialMode: Mode, initialDiff: Difficulty, onStart: (m: Mode, d: Difficulty) => void): void {
     this.hideHud();
-    let diff = initial;
+    let mode = initialMode;
+    let diff = initialDiff;
     const p = el('div', 'panel');
     const hero = el('div', 'hero');
     hero.append(el('div', 'ball s'), el('div', 'ball j'), el('div', 'ball b'));
-    const seg = el('div', 'seg');
-    const btns = (['easy', 'medium', 'hard'] as Difficulty[]).map((d) => {
-      const b = el('button', d === diff ? 'on' : '', d[0].toUpperCase() + d.slice(1));
-      b.id = `difficulty-${d}`;
-      b.onclick = () => { diff = d; btns.forEach((x) => x.classList.toggle('on', x === b)); this.onTap(); };
+
+    const modeSeg = el('div', 'seg');
+    const diffSeg = el('div', mode === '2p' ? 'seg hidden' : 'seg');
+
+    const modeBtns = ([['1p', '1 Player'], ['2p', '2 Players']] as [Mode, string][]).map(([m, text]) => {
+      const b = el('button', m === mode ? 'on' : '', text);
+      b.id = `mode-${m}`;
+      b.onclick = () => {
+        mode = m;
+        modeBtns.forEach((x) => x.classList.toggle('on', x === b));
+        diffSeg.classList.toggle('hidden', mode === '2p');
+        this.onTap();
+      };
       return b;
     });
-    seg.append(...btns);
+    modeSeg.append(...modeBtns);
+
+    const diffBtns = (['easy', 'medium', 'hard'] as Difficulty[]).map((d) => {
+      const b = el('button', d === diff ? 'on' : '', d[0].toUpperCase() + d.slice(1));
+      b.id = `difficulty-${d}`;
+      b.onclick = () => { diff = d; diffBtns.forEach((x) => x.classList.toggle('on', x === b)); this.onTap(); };
+      return b;
+    });
+    diffSeg.append(...diffBtns);
+
     const play = el('button', 'btn', 'Play');
     play.id = 'play-button';
-    play.onclick = () => { this.onTap(); this.hidePanel(); onStart(diff); };
+    play.onclick = () => { this.onTap(); this.hidePanel(); onStart(mode, diff); };
     const help = el('div', 'help');
     help.innerHTML = 'Swipe up to throw. <b>Flick faster</b> to throw further.<br>Curve your swipe to add <b>spin</b>.<br>Closest to the golden bauble scores.<br>Highest total after 3 ends wins.';
     const h1 = el('h1', 'title', 'Boules');
-    p.append(hero, el('div', 'kicker', '🎄 Holt Boxing Day 🎄'), h1, el('p', 'tag', 'Flick. Roll. Ho ho ho!'), seg, play, help);
+    p.append(hero, el('div', 'kicker', '🎄 Holt Boxing Day 🎄'), h1, el('p', 'tag', 'Flick. Roll. Ho ho ho!'), modeSeg, diffSeg, play, help);
     this.show(p);
   }
 

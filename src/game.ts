@@ -7,6 +7,7 @@ import type { AimPreview } from './input';
 import type { UI } from './ui';
 
 export type Phase = 'menu' | 'aim' | 'cpu' | 'rolling' | 'result';
+export type Mode = '1p' | '2p';
 
 const other = (s: Side): Side => (s === 'player' ? 'cpu' : 'player');
 
@@ -19,6 +20,7 @@ export class Game {
   jackThrower: Side = 'player';
   lastThrower: Side = 'player';
   throwingJack = true;
+  mode: Mode = '1p';
   difficulty: Difficulty = 'medium';
   particles = new Particles();
   aim: AimPreview | null = null;
@@ -54,14 +56,21 @@ export class Game {
   private menu(): void {
     this.phase = 'menu';
     this.world = new World();
-    this.ui.showMenu(this.difficulty, (d) => this.startMatch(d));
+    this.ui.showMenu(this.mode, this.difficulty, (m, d) => this.startMatch(m, d));
   }
 
-  startMatch(d: Difficulty): void {
+  private sideName(s: Side): string {
+    if (this.mode === '2p') return s === 'player' ? 'Player 1' : 'Player 2';
+    return s === 'player' ? 'You' : 'CPU';
+  }
+
+  startMatch(mode: Mode, d: Difficulty): void {
+    this.mode = mode;
     this.difficulty = d;
     this.scores = { player: 0, cpu: 0 };
     this.jackThrower = 'player';
     this.endNo = 0;
+    this.ui.setLabels(mode === '2p' ? { player: 'Player 1', cpu: 'Player 2' } : { player: 'You', cpu: 'CPU' });
     this.startEnd();
   }
 
@@ -84,9 +93,14 @@ export class Game {
 
   private beginTurn(): void {
     const tok = ++this.token;
-    if (this.current === 'player') {
+    if (this.current === 'player' || this.mode === '2p') {
       this.phase = 'aim';
-      this.ui.toast(this.throwingJack ? 'Your turn – throw the jack' : 'Your throw');
+      if (this.mode === '2p') {
+        const who = this.sideName(this.current);
+        this.ui.toast(this.throwingJack ? `${who} – throw the jack` : `${who}'s throw`);
+      } else {
+        this.ui.toast(this.throwingJack ? 'Your turn – throw the jack' : 'Your throw');
+      }
     } else {
       this.phase = 'cpu';
       this.ui.toast(this.throwingJack ? 'CPU throws the jack' : 'CPU is aiming…');
@@ -197,7 +211,9 @@ export class Game {
     let next: Side = other(this.lastThrower);
     if (this.remaining[next] === 0) next = other(next);
     if (h) {
-      const msg = h === 'player' ? 'You hold the point' : 'CPU holds the point';
+      const msg = this.mode === '2p'
+        ? `${this.sideName(h)} holds the point`
+        : h === 'player' ? 'You hold the point' : 'CPU holds the point';
       this.ui.toast(msg, 1100);
     }
     this.current = next;
@@ -226,21 +242,32 @@ export class Game {
     this.hud();
     const done = this.endNo >= TOTAL_ENDS;
     if (winner) {
-      this.sfx.chime(winner === 'player');
-      haptic(winner === 'player' ? [30, 60, 30] : 40);
+      const good = this.mode === '2p' || winner === 'player';
+      this.sfx.chime(good);
+      haptic(good ? [30, 60, 30] : 40);
     }
     const tok = ++this.token;
     window.setTimeout(() => {
       if (tok !== this.token) return;
-      const line = `You ${this.scores.player} – ${this.scores.cpu} CPU`;
+      const line = `${this.sideName('player')} ${this.scores.player} – ${this.scores.cpu} ${this.sideName('cpu')}`;
       if (done) {
-        const won = this.scores.player > this.scores.cpu;
+        const p1Won = this.scores.player > this.scores.cpu;
         const draw = this.scores.player === this.scores.cpu;
-        const title = draw ? 'It\'s a draw! 🎁' : won ? 'You win!' : 'CPU wins ☃️';
-        this.ui.showResult(title, won || draw ? 'win' : 'lose', `Final score: ${line}`, 'Play again', () => this.menu(), won);
+        if (this.mode === '2p') {
+          const title = draw ? 'It\'s a draw! 🎁' : `${p1Won ? 'Player 1' : 'Player 2'} wins!`;
+          this.ui.showResult(title, 'win', `Final score: ${line}`, 'Play again', () => this.menu(), !draw);
+        } else {
+          const title = draw ? 'It\'s a draw! 🎁' : p1Won ? 'You win!' : 'CPU wins ☃️';
+          this.ui.showResult(title, p1Won || draw ? 'win' : 'lose', `Final score: ${line}`, 'Play again', () => this.menu(), p1Won);
+        }
       } else {
-        const title = !winner ? 'No score' : winner === 'player' ? `You score ${points}` : `CPU scores ${points}`;
-        this.ui.showResult(title, winner === 'player' ? 'win' : 'lose', `End ${this.endNo} of ${TOTAL_ENDS} · ${line}`, 'Next end', () => this.startEnd());
+        const title = !winner
+          ? 'No score'
+          : this.mode === '2p'
+            ? `${this.sideName(winner)} scores ${points}`
+            : winner === 'player' ? `You score ${points}` : `CPU scores ${points}`;
+        const cls = winner && (this.mode === '2p' || winner === 'player') ? 'win' : 'lose';
+        this.ui.showResult(title, cls, `End ${this.endNo} of ${TOTAL_ENDS} · ${line}`, 'Next end', () => this.startEnd());
       }
     }, 1600);
   }
